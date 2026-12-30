@@ -1,0 +1,3463 @@
+{
+  "info": {
+    "_postman_id": "bfe44759-dbdf-4d94-9643-dee2d18b7ee8",
+    "name": "LibreHold API",
+    "description": "Every LibreHold HTTP endpoint under /api/v1: 92 requests (49 routes, with the 39 order names and 6 host actions expanded). Auth uses collection-level Bearer {{token}}; Register/Login/Guest store it automatically. A collection pre-request script adds Origin: {{baseUrl}} so state-changing requests pass the server's CSRF guard. The live WebSocket endpoint (/api/v1/live?world={wid}) is documented in postman/README.md and cannot be represented as an HTTP request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// The server's CSRF guard compares Origin with Host on non-bearer state-changing requests.",
+          "const baseUrl = pm.variables.get(\"baseUrl\");",
+          "if (baseUrl) {",
+          "  pm.request.headers.upsert({ key: \"Origin\", value: baseUrl });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "Server origin; override in the LibreHold Local environment"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string",
+      "description": "Session token; filled by Register/Login/Guest, cleared by Logout"
+    },
+    {
+      "key": "username",
+      "value": "player_one",
+      "type": "string",
+      "description": "Account username (3-24 of A-Z a-z 0-9 _ -)"
+    },
+    {
+      "key": "password",
+      "value": "password123",
+      "type": "string",
+      "description": "Account password (at least 8 characters)"
+    },
+    {
+      "key": "locale",
+      "value": "en",
+      "type": "string",
+      "description": "en or pl"
+    },
+    {
+      "key": "worldId",
+      "value": "1",
+      "type": "string",
+      "description": "Current world id; filled by Create world / Play / Create hosted / Join invite"
+    },
+    {
+      "key": "playerId",
+      "value": "h1",
+      "type": "string",
+      "description": "Player id inside the world; filled by Join world"
+    },
+    {
+      "key": "villageId",
+      "value": "v:1:2",
+      "type": "string",
+      "description": "Village id (v:x:y); copy one from State or Map region"
+    },
+    {
+      "key": "accountId",
+      "value": "2",
+      "type": "string",
+      "description": "Account id for admin password reset"
+    },
+    {
+      "key": "reportId",
+      "value": "1",
+      "type": "string",
+      "description": "Problem report id; filled by Submit report"
+    },
+    {
+      "key": "inviteCode",
+      "value": "replace-with-invite-code",
+      "type": "string",
+      "description": "Invite code; filled by Create hosted world / Replace invite code"
+    },
+    {
+      "key": "gameRef",
+      "value": "1",
+      "type": "string",
+      "description": "Instant game id or player world results code for public game/timeline"
+    },
+    {
+      "key": "profileUsername",
+      "value": "admin",
+      "type": "string",
+      "description": "Username for the public profile page"
+    },
+    {
+      "key": "rankingTab",
+      "value": "points",
+      "type": "string",
+      "description": "points | villages | od | daily | conquests"
+    },
+    {
+      "key": "quadrant",
+      "value": "random",
+      "type": "string",
+      "description": "random | nw | ne | sw | se"
+    },
+    {
+      "key": "worldName",
+      "value": "My World",
+      "type": "string",
+      "description": "Name for a new admin-created world"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth & Account",
+      "description": "Register/login/guest store the returned token in {{token}}; later folders inherit Bearer {{token}}.",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{username}}\",\"password\":\"{{password}}\",\"passwordConfirm\":\"{{password}}\",\"locale\":\"{{locale}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Creates an account and signs it in. Use a fresh {{username}} or change the default `player_one`; at most 3 registrations per hour per address."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (data.token) pm.collectionVariables.set(\"token\", data.token);",
+                  "if (data.account && data.account.id !== undefined) pm.collectionVariables.set(\"accountId\", String(data.account.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{username}}\",\"password\":\"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Signs in with username and password; stores the session token in {{token}}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (data.token) pm.collectionVariables.set(\"token\", data.token);",
+                  "if (data.account && data.account.id !== undefined) pm.collectionVariables.set(\"accountId\", String(data.account.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/guest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "guest"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"locale\":\"{{locale}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Creates a password-less guest account and stores its token in {{token}}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (data.token) pm.collectionVariables.set(\"token\", data.token);",
+                  "if (data.account && data.account.id !== undefined) pm.collectionVariables.set(\"accountId\", String(data.account.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim guest",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/claim",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "claim"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{username}}\",\"password\":\"{{password}}\",\"passwordConfirm\":\"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Turns the signed-in guest into a full account; the session stays valid."
+          },
+          "response": []
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "description": "The signed-in account."
+          },
+          "response": []
+        },
+        {
+          "name": "Update me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"locale\":\"{{locale}}\",\"tutorialDone\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Changes the account's locale/tutorial state. For a guest, `username` may also be sent to rename it (not included by default: non-guests get 403)."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ends the current session and clears {{token}}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 204\", () => pm.expect(pm.response.code).to.eql(204));",
+                  "pm.collectionVariables.set(\"token\", \"\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Public",
+      "description": "Public endpoints under /api/v1/public; no session required unless noted.",
+      "item": [
+        {
+          "name": "Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "stats"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Landing page totals, hidden until enough games were played."
+          },
+          "response": []
+        },
+        {
+          "name": "Live strip",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "live"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Running instant games, latest conquests and last battle time."
+          },
+          "response": []
+        },
+        {
+          "name": "Worlds",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/worlds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "worlds"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Running instant games, long worlds and latest finished games."
+          },
+          "response": []
+        },
+        {
+          "name": "World",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/worlds/{{worldId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "worlds",
+                "{{worldId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "One long world or running instant game: card, settings and latest large battles."
+          },
+          "response": []
+        },
+        {
+          "name": "World map (villages)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/worlds/{{worldId}}/villages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "worlds",
+                "{{worldId}}",
+                "villages"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public villages as [x, y, playerIndex] (index -1 = barbarians)."
+          },
+          "response": []
+        },
+        {
+          "name": "World ranking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/worlds/{{worldId}}/ranking?tab={{rankingTab}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "worlds",
+                "{{worldId}}",
+                "ranking"
+              ],
+              "query": [
+                {
+                  "key": "tab",
+                  "value": "{{rankingTab}}",
+                  "description": "points | villages | od | daily | conquests"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "One ranking tab; conquest times are wall ms in public rankings."
+          },
+          "response": []
+        },
+        {
+          "name": "World player",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/worlds/{{worldId}}/players/{{playerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "worlds",
+                "{{worldId}}",
+                "players",
+                "{{playerId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "One joined player: profile, rank, and recent conquests."
+          },
+          "response": []
+        },
+        {
+          "name": "Archived game",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/games/{{gameRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "games",
+                "{{gameRef}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A finished short game's results. {{gameRef}} is an instant game's world id, or a player world's results code; a running instant game returns current standings."
+          },
+          "response": []
+        },
+        {
+          "name": "Game timeline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/games/{{gameRef}}/timeline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "games",
+                "{{gameRef}}",
+                "timeline"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Finished game timeline as gzip-compressed JSON. Postman decodes it automatically; the body is a TimelineFile."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test(\"timeline has version 1\", () => pm.expect(pm.response.json().v).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/profiles/{{profileUsername}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "profiles",
+                "{{profileUsername}}"
+              ]
+            },
+            "description": "An account's public page. Keeps inherited Bearer auth so a signed-in user also sees its own private player-world games."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Instant Games",
+      "item": [
+        {
+          "name": "Instant games",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instant/games",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instant",
+                "games"
+              ]
+            },
+            "description": "Running instant games, the account's own first."
+          },
+          "response": []
+        },
+        {
+          "name": "Play",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instant/play",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instant",
+                "play"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Continues the account's instant game, or opens a new one. To join a specific running game, send {\"worldId\": <id>} instead. Stores the returned worldId in {{worldId}}; with every seat full the response has waitMs instead."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = pm.response.json();",
+                  "if (data.worldId !== undefined) pm.collectionVariables.set(\"worldId\", String(data.worldId));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hosting & Invites",
+      "description": "Player-hosted worlds. CreateHosted stores {{worldId}} and {{inviteCode}}; host controls need the host account's token.",
+      "item": [
+        {
+          "name": "Create hosted world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosted",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosted"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Friday Night\",\"durationMin\":60,\"seats\":6,\"bots\":3,\"worldSpeed\":100,\"unitSpeed\":100,\"startVillage\":\"grown\",\"barbarians\":\"normal\",\"difficulty\":\"easy\",\"botStance\":\"normal\",\"fieldBattles\":true,\"buildPlans\":true,\"autoFarm\":true,\"sightRadius\":5,\"protectionMin\":10,\"dominationPct\":60,\"lateJoinMin\":10,\"registeredOnly\":false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Opens the account's player world (waiting until started). Values are clamped by the server; stores worldId and inviteCode."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "if (data.worldId !== undefined) pm.collectionVariables.set(\"worldId\", String(data.worldId));",
+                  "if (data.inviteCode) pm.collectionVariables.set(\"inviteCode\", data.inviteCode);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start hosted world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/host/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "host",
+                "start"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Starts the world's clock from world time 0."
+          },
+          "response": []
+        },
+        {
+          "name": "Pause hosted world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/host/pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "host",
+                "pause"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Pauses a running hosted world (10 min at a time, 30 min budget)."
+          },
+          "response": []
+        },
+        {
+          "name": "Resume hosted world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/host/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "host",
+                "resume"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Resumes a host-paused world."
+          },
+          "response": []
+        },
+        {
+          "name": "End hosted world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/host/end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "host",
+                "end"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ends the game now; a world still waiting is deleted (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "Kick hosted player",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/host/kick",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "host",
+                "kick"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\":\"{{playerId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Removes a player from the world for good."
+          },
+          "response": []
+        },
+        {
+          "name": "Replace invite code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/host/invite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "host",
+                "invite"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Gives the world a new invite code; stores it in {{inviteCode}}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (data.inviteCode) pm.collectionVariables.set(\"inviteCode\", data.inviteCode);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set host join rule",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/host",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "host"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"registeredOnly\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sets whether only registered (non-guest) accounts may join."
+          },
+          "response": []
+        },
+        {
+          "name": "Invite info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/invites/{{inviteCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "invites",
+                "{{inviteCode}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "What an invite link shows anyone who has it."
+          },
+          "response": []
+        },
+        {
+          "name": "Join by invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/{{inviteCode}}/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invites",
+                "{{inviteCode}}",
+                "join"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Joins the world the invite opens (the host gets { worldId, watch: true }). Stores worldId."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (data.worldId !== undefined) pm.collectionVariables.set(\"worldId\", String(data.worldId));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Worlds & Game",
+      "description": "Lobby, membership, in-world reads and the 39 order endpoints. In-world calls need a session that is a member of {{worldId}} (or the host for watch).",
+      "item": [
+        {
+          "name": "Lobby (worlds)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds"
+              ]
+            },
+            "description": "Worlds the account plays in or may join, plus its player world."
+          },
+          "response": []
+        },
+        {
+          "name": "Join world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "join"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quadrant\":\"{{quadrant}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Joins an open world; quadrant is random | nw | ne | sw | se. Stores playerId."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 200\", () => pm.expect(pm.response.ok).to.be.true);",
+                  "if (data.playerId) pm.collectionVariables.set(\"playerId\", data.playerId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leave world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/leave",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "leave"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Makes the account's player quit the world (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "State",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/state",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "state"
+              ]
+            },
+            "description": "Everything the player may see of the world. Copy a village id into {{villageId}} before running orders."
+          },
+          "response": []
+        },
+        {
+          "name": "Reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/reports?before=&limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "Optional world-time ms; empty means newest page"
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Page size; server caps at the inbox size"
+                }
+              ]
+            },
+            "description": "The player's reports, newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Map region",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/map?x0=0&y0=0&x1=10&y1=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "map"
+              ],
+              "query": [
+                {
+                  "key": "x0",
+                  "value": "0"
+                },
+                {
+                  "key": "y0",
+                  "value": "0"
+                },
+                {
+                  "key": "x1",
+                  "value": "10"
+                },
+                {
+                  "key": "y1",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Villages in a map rectangle (clamped; span at most 100 per axis)."
+          },
+          "response": []
+        },
+        {
+          "name": "Ranking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/ranking?tab={{rankingTab}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "ranking"
+              ],
+              "query": [
+                {
+                  "key": "tab",
+                  "value": "{{rankingTab}}",
+                  "description": "points | villages | od | daily | conquests"
+                }
+              ]
+            },
+            "description": "Member ranking tab; conquest times are world time here."
+          },
+          "response": []
+        },
+        {
+          "name": "Player profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/players/{{playerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "players",
+                "{{playerId}}"
+              ]
+            },
+            "description": "An in-world player profile."
+          },
+          "response": []
+        },
+        {
+          "name": "News",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/news?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "news"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "1-100; default 50"
+                }
+              ]
+            },
+            "description": "World news, newest first, including only this player's private items."
+          },
+          "response": []
+        },
+        {
+          "name": "Farm targets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/farm-targets?village={{villageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "farm-targets"
+              ],
+              "query": [
+                {
+                  "key": "village",
+                  "value": "{{villageId}}",
+                  "description": "One of the player's villages"
+                }
+              ]
+            },
+            "description": "Farm assistant targets after the player's filters, and hidden counts."
+          },
+          "response": []
+        },
+        {
+          "name": "Watch (host god view)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/watch",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "watch"
+              ]
+            },
+            "description": "Host only: every village and every moving army in a player world."
+          },
+          "response": []
+        },
+        {
+          "name": "Watch village (host)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/watch/villages/{{villageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "worlds",
+                "{{worldId}}",
+                "watch",
+                "villages",
+                "{{villageId}}"
+              ]
+            },
+            "description": "Host only: one village in full, settled to now."
+          },
+          "response": []
+        },
+        {
+          "name": "Orders",
+          "description": "All 39 order endpoints: POST /api/v1/worlds/{{worldId}}/orders/{name}. Replace {{villageId}} and placeholder ids (c1, b1, tpl1, ...) with values from State. Each returns PlayerState; refusals are 400 (field/code) or 409 (blocked with blockers, or rule code with params).",
+          "item": [
+            {
+              "name": "accept-trader",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/accept-trader",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "accept-trader"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Accepts the trader's current offer in the village. Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "apply-build-template",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/apply-build-template",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "apply-build-template"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"templateId\":\"tpl1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "build",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/build",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "build"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"building\":\"wood\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Queues a building level in the village. Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "cancel-build",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/cancel-build",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "cancel-build"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"jobId\":\"b1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "cancel-command",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/cancel-command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "cancel-command"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"commandId\":\"c1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "cancel-recruit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/cancel-recruit",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "cancel-recruit"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"jobId\":\"r1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "cancel-research",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/cancel-research",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "cancel-research"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"jobId\":\"s1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "cancel-scheduled",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/cancel-scheduled",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "cancel-scheduled"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"id\":\"sched1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "claim-quest",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/claim-quest",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "claim-quest"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"questId\":\"q1\",\"villageId\":\"{{villageId}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "clear-build-plan",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/clear-build-plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "clear-build-plan"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "delete-build-template",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/delete-build-template",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "delete-build-template"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"id\":\"tpl1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "delete-group",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/delete-group",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "delete-group"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"id\":\"g1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "delete-read-reports",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/delete-read-reports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "delete-read-reports"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"skipAutoFarm\":true}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "delete-report",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/delete-report",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "delete-report"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"id\":\"rep1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "demolish",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/demolish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "demolish"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"building\":\"hide\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Queues a demolition of a building in the village. Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "dodge",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/dodge",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "dodge"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"commandId\":\"c1\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "hide-farm-on-map",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/hide-farm-on-map",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "hide-farm-on-map"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"hide\":true}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "intercept",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/intercept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "intercept"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"originId\":\"{{villageId}}\",\"commandId\":\"c1\",\"units\":{\"spear\":5},\"scout\":true}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "mark-all-reports-read",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/mark-all-reports-read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "mark-all-reports-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"skipAutoFarm\":false}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "mark-reports-read",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/mark-reports-read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "mark-reports-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"ids\":[\"rep1\",\"rep2\"],\"read\":true}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "mass-build",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/mass-build",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "mass-build"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageIds\":[\"{{villageId}}\"],\"building\":\"clay\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "mass-recruit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/mass-recruit",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "mass-recruit"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageIds\":[\"{{villageId}}\"],\"unit\":\"spear\",\"upTo\":10}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "mint",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/mint",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "mint"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "recruit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/recruit",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "recruit"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"unit\":\"spear\",\"count\":5}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "rename-village",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/rename-village",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "rename-village"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"name\":\"New Village\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "research",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/research",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "research"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"unit\":\"axe\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "save-build-template",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/save-build-template",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "save-build-template"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"id\":\"tpl1\",\"name\":\"Eco\",\"steps\":[\"wood\",\"clay\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "save-group",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/save-group",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "save-group"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"id\":\"g1\",\"name\":\"Front\",\"villageIds\":[\"{{villageId}}\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "schedule-send",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/schedule-send",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "schedule-send"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"originId\":\"{{villageId}}\",\"x\":10,\"y\":10,\"units\":{\"spear\":4},\"type\":\"attack\",\"mode\":\"sendAt\",\"at\":3600000}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Schedules an attack/support at a world-time millisecond (mode sendAt or arriveAt). Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "send",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/send",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "send"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"originId\":\"{{villageId}}\",\"x\":10,\"y\":10,\"units\":{\"axe\":10},\"type\":\"attack\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Sends an attack or support from originId to (x, y). Optional catapultTarget for a catapult. Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "send-farm-template",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/send-farm-template",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "send-farm-template"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"originId\":\"{{villageId}}\",\"key\":\"A\",\"x\":10,\"y\":10}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "send-template-c",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/send-template-c",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "send-template-c"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"originId\":\"{{villageId}}\",\"x\":10,\"y\":10}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "set-auto-farm",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/set-auto-farm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "set-auto-farm"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"enabled\":true,\"villageIds\":[\"{{villageId}}\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "set-build-plan",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/set-build-plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "set-build-plan"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"villageId\":\"{{villageId}}\",\"steps\":[\"wood\",\"clay\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "set-farm-filters",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/set-farm-filters",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "set-farm-filters"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"radius\":12,\"minMinutesSinceAttack\":0,\"maxWall\":5,\"hideLosses\":true,\"hideInbound\":true}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Partial update of farm assistant filters. Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "set-farm-template",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/set-farm-template",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "set-farm-template"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"key\":\"B\",\"units\":{\"spear\":2}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "snipe",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/snipe",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "snipe"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"commandIds\":[\"c1\"],\"fromVillageId\":\"{{villageId}}\",\"units\":{\"lightCav\":2}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "trade",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/trade",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "trade"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"originId\":\"{{villageId}}\",\"targetId\":\"v:3:4\",\"amount\":{\"wood\":100,\"clay\":0,\"iron\":0}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Sends a trade from originId to the target village. Returns the player's fresh PlayerState."
+              },
+              "response": []
+            },
+            {
+              "name": "withdraw-support",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/worlds/{{worldId}}/orders/withdraw-support",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "worlds",
+                    "{{worldId}}",
+                    "orders",
+                    "withdraw-support"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"hostId\":\"v:3:4\",\"homeId\":\"{{villageId}}\",\"units\":{\"spear\":2}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns the player's fresh PlayerState."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Admin endpoints; log in with an admin account first.",
+      "item": [
+        {
+          "name": "Accounts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "accounts"
+              ]
+            },
+            "description": "Every account on the server."
+          },
+          "response": []
+        },
+        {
+          "name": "Reset password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/accounts/{{accountId}}/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "accounts",
+                "{{accountId}}",
+                "password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\":\"new-password-123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sets a new password and logs that account out everywhere (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin worlds",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/worlds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "worlds"
+              ]
+            },
+            "description": "Every world with status, counts, settings and end info."
+          },
+          "response": []
+        },
+        {
+          "name": "Create world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/worlds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "worlds"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"{{worldName}}\",\"settings\":{\"worldSpeed\":8,\"unitSpeed\":1,\"mapSize\":200,\"barbarianDensity\":\"normal\",\"battleLosses\":\"normal\",\"humanModifiers\":{\"resources\":1,\"recruitment\":1,\"building\":1},\"botModifiers\":{\"resources\":1,\"recruitment\":1,\"building\":1},\"botCount\":100,\"botArrival\":\"allAtOnce\",\"rampUpDays\":14,\"beginnerProtectionDays\":7,\"lastVillage\":\"protected\",\"difficulty\":\"normal\",\"botStance\":\"normal\"}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates a long world; settings may be partial and are clamped. Stores the new id in {{worldId}}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "if (data.id !== undefined) pm.collectionVariables.set(\"worldId\", String(data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update world",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/worlds/{{worldId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "worlds",
+                "{{worldId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"settings\":{\"worldSpeed\":4,\"unitSpeed\":2},\"status\":\"open\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Changes changeable running-world settings (worldSpeed, unitSpeed, humanModifiers, botModifiers, battleLosses, beginnerProtectionDays, lastVillage, difficulty, botStance, noFieldBattles, noBuildPlans, noAutoFarm) and/or status open|closed. Returns 204."
+          },
+          "response": []
+        },
+        {
+          "name": "Pause world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/worlds/{{worldId}}/pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "worlds",
+                "{{worldId}}",
+                "pause"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Pauses the world's clock (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "Resume world",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/worlds/{{worldId}}/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "worlds",
+                "{{worldId}}",
+                "resume"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Resumes a paused world (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "Problem reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "reports"
+              ]
+            },
+            "description": "Latest problem reports, newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Set report status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "reports",
+                "{{reportId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"read\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Marks a problem report as new | read | done (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "Host settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/host-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "host-settings"
+              ]
+            },
+            "description": "Limits for player-hosted worlds."
+          },
+          "response": []
+        },
+        {
+          "name": "Save host settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/host-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "host-settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"maxSeats\":10,\"maxBots\":5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Changes limits for player worlds created from now on."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Submit report",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"kind\":\"bug\",\"text\":\"The map stays black after login, which makes the game unplayable.\",\"worldId\":{{worldId}},\"screen\":\"map\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Submits a report to the admin (kind: bug | player | question | other; text 10-2000 chars). Keeps inherited auth so the report links to the account when signed in. Stores the id in {{reportId}}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.test(\"status is 201\", () => pm.expect(pm.response.code).to.eql(201));",
+                  "if (data.id !== undefined) pm.collectionVariables.set(\"reportId\", String(data.id));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
